@@ -1,0 +1,25 @@
+IMPORTANT: The crash screenshot shows Python 3.13.2 terminating with
+a segmentation fault. Use a fresh Python 3.12 virtual environment.
+
+In Terminal, from the project folder:
+
+1. Install Python 3.12 if needed:
+   brew install python@3.12
+
+2. Remove the old environment:
+   rm -rf venv
+
+3. Create a fresh environment:
+   /opt/homebrew/bin/python3.12 -m venv venv
+
+4. Activate it:
+   source venv/bin/activate
+
+5. Install stable packages:
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+
+6. Start Streamlit:
+   python -m streamlit run APP.py
+
+Do not use the old Python 3.13 environment for this project.
