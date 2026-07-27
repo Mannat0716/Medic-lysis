@@ -42,7 +42,10 @@ def get_engine():
     )
 
     return create_engine(
-        connection_url,
-        pool_pre_ping=True,
-        pool_recycle=1800,
-    )
+    connection_url,
+    connect_args={
+        "ssl": {}
+    },
+    pool_pre_ping=True,
+    pool_recycle=1800,
+)
