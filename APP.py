@@ -1,5 +1,8 @@
 import pandas as pd
 import streamlit as st
+import plotly.express as px
+
+from datetime import datetime, timedelta
 
 from utils.database import get_engine
 from utils.styles import apply_styles
@@ -8,324 +11,463 @@ from utils.styles import apply_styles
 st.set_page_config(
     page_title="Medic-Lysis",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="expanded"
 )
 
 apply_styles()
 
-st.markdown(
-    """
-    <style>
-    .home-hero {
-        padding: 28px;
-        border: 1px solid #cfe2e6;
-        border-radius: 18px;
-        background:
-            radial-gradient(circle at top right, rgba(20,140,145,.20), transparent 38%),
-            linear-gradient(135deg, rgba(255,255,255,.96), rgba(229,245,247,.94));
-        margin-bottom: 20px;
-    }
-    .home-hero h1 {
-        margin: 0 0 8px 0;
-        font-size: 2.5rem;
-    }
-    .home-hero p {
-        color: #58717b;
-        margin: 0;
-    }
-    .problem-card {
-        background: rgba(255,255,255,.90);
-        border: 1px solid #d5e3e8;
-        border-radius: 16px;
-        padding: 22px;
-        min-height: 190px;
-    }
-    .problem-title {
-        font-size: 1.1rem;
-        font-weight: 800;
-        color: #12374a;
-    }
-    .problem-value {
-        margin-top: 24px;
-        font-size: 1.75rem;
-        font-weight: 900;
-        color: #148c91;
-    }
-    .problem-description {
-        margin-top: 24px;
-        color: #5b707a;
-        font-size: .9rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
+# =========================
+# HELPER FUNCTIONS
+# =========================
 
-def format_indian_currency(value: float) -> str:
+def format_indian_currency(value):
+
     if pd.isna(value):
         return "₹0"
-    if value >= 10_000_000:
-        return f"₹{value / 10_000_000:.2f} Cr"
-    if value >= 100_000:
-        return f"₹{value / 100_000:.2f} Lakh"
-    if value >= 1_000:
-        return f"₹{value / 1_000:.1f}K"
+
+    value = float(value)
+
+    if value >= 10000000:
+        return f"₹{value/10000000:.2f} Cr"
+
+    elif value >= 100000:
+        return f"₹{value/100000:.2f} Lakh"
+
+    elif value >= 1000:
+        return f"₹{value/1000:.1f}K"
+
     return f"₹{value:,.0f}"
 
 
+
+# =========================
+# HEADER
+# =========================
+
+
 st.markdown(
-    """
-    <div class="home-hero">
-        <h1>MEDIC-LYSIS</h1>
-        <p>
-            Hospital operations intelligence powered by Python,
-            Streamlit and live MySQL data.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
+"""
+<div class="home-hero">
+
+<h1>MEDIC-LYSIS</h1>
+
+<p>
+AI Powered Hospital Analytics Platform using Python,
+Streamlit, MySQL and Machine Learning.
+</p>
+
+</div>
+""",
+unsafe_allow_html=True
 )
+
+
+
+# =========================
+# LOAD DATABASE
+# =========================
+
 
 try:
-    df = pd.read_sql(
-        "SELECT * FROM hospital_records;",
-        get_engine(),
+
+    engine = get_engine()
+
+    hospital_df = pd.read_sql(
+        "SELECT * FROM hospital_records",
+        engine
     )
-except Exception as error:
-    st.error(f"Database connection failed: {error}")
+
+    appointment_df = pd.read_sql(
+        "SELECT * FROM appointments",
+        engine
+    )
+
+    bed_df = pd.read_sql(
+        "SELECT * FROM bed_management",
+        engine
+    )
+
+    medicine_df = pd.read_sql(
+        "SELECT * FROM medicine_inventory",
+        engine
+    )
+
+    ml_df = pd.read_sql(
+        "SELECT * FROM ml_predictions",
+        engine
+    )
+
+
+except Exception as e:
+
+    st.error(
+        f"Database connection failed: {e}"
+    )
+
     st.stop()
 
-if df.empty:
+
+
+if hospital_df.empty:
+
     st.warning(
-        "No records are available. Use UPLOAD DATA or "
-        "ADD NEW RECORD to insert hospital data."
+        "No hospital records available"
     )
+
     st.stop()
 
-df["admission_date"] = pd.to_datetime(
-    df["admission_date"],
-    errors="coerce",
-)
 
-df["discharge_date"] = pd.to_datetime(
-    df["discharge_date"],
-    errors="coerce",
-)
 
-df["length_of_stay"] = (
-    df["discharge_date"] - df["admission_date"]
+# =========================
+# DATE CLEANING
+# =========================
+
+
+for col in [
+    "admission_date",
+    "discharge_date"
+]:
+
+    if col in hospital_df.columns:
+
+        hospital_df[col] = pd.to_datetime(
+            hospital_df[col],
+            errors="coerce"
+        )
+
+
+
+hospital_df["length_of_stay"] = (
+
+    hospital_df["discharge_date"]
+    -
+    hospital_df["admission_date"]
+
 ).dt.days
 
-with st.expander("REAL-TIME FILTERS", expanded=False):
-    filter1, filter2, filter3 = st.columns(3)
 
-    selected_departments = filter1.multiselect(
-        "DEPARTMENT",
-        sorted(df["department"].dropna().unique()),
-    )
 
-    selected_admission_types = filter2.multiselect(
-        "ADMISSION TYPE",
-        sorted(df["admission_type"].dropna().unique()),
-    )
+# =========================
+# FILTERS
+# =========================
 
-    selected_payment_status = filter3.multiselect(
-        "PAYMENT STATUS",
-        sorted(df["payment_status"].dropna().unique()),
-    )
 
-    filter4, filter5 = st.columns(2)
+st.sidebar.header(
+    "FILTERS"
+)
 
-    selected_outcomes = filter4.multiselect(
-        "PATIENT OUTCOME",
-        sorted(df["outcome"].dropna().unique()),
-    )
 
-    valid_dates = df["admission_date"].dropna()
+department = st.sidebar.multiselect(
 
-    if valid_dates.empty:
-        selected_dates = None
-        filter5.warning("No valid admission dates.")
-    else:
-        minimum_date = valid_dates.min().date()
-        maximum_date = valid_dates.max().date()
+    "Department",
 
-        selected_dates = filter5.date_input(
-            "ADMISSION DATE RANGE",
-            value=(minimum_date, maximum_date),
-            min_value=minimum_date,
-            max_value=maximum_date,
-        )
+    hospital_df["department"]
+    .dropna()
+    .unique()
 
-filtered_df = df.copy()
+)
 
-if selected_departments:
-    filtered_df = filtered_df[
-        filtered_df["department"].isin(selected_departments)
-    ]
 
-if selected_admission_types:
-    filtered_df = filtered_df[
-        filtered_df["admission_type"].isin(
-            selected_admission_types
-        )
-    ]
+admission = st.sidebar.multiselect(
 
-if selected_payment_status:
-    filtered_df = filtered_df[
-        filtered_df["payment_status"].isin(
-            selected_payment_status
-        )
-    ]
+    "Admission Type",
 
-if selected_outcomes:
-    filtered_df = filtered_df[
-        filtered_df["outcome"].isin(selected_outcomes)
-    ]
+    hospital_df["admission_type"]
+    .dropna()
+    .unique()
 
-if (
-    selected_dates is not None
-    and isinstance(selected_dates, tuple)
-    and len(selected_dates) == 2
-):
-    start_date = pd.Timestamp(selected_dates[0])
-    end_date = pd.Timestamp(selected_dates[1])
+)
+
+
+
+filtered_df = hospital_df.copy()
+
+
+
+if department:
 
     filtered_df = filtered_df[
-        filtered_df["admission_date"].between(
-            start_date,
-            end_date,
-        )
+        filtered_df.department.isin(department)
     ]
+
+
+
+if admission:
+
+    filtered_df = filtered_df[
+        filtered_df.admission_type.isin(admission)
+    ]
+
+
 
 if filtered_df.empty:
-    st.warning("No records match the selected filters.")
+
+    st.warning(
+        "No matching records"
+    )
+
     st.stop()
 
-total_patients = filtered_df["patient_id"].nunique()
-total_revenue = filtered_df["treatment_cost"].sum()
-average_waiting = filtered_df["waiting_time_minutes"].mean()
-average_satisfaction = filtered_df["satisfaction_score"].mean()
-pending_revenue = filtered_df.loc[
-    filtered_df["payment_status"].eq("Pending"),
-    "treatment_cost",
-].sum()
 
-kpi1, kpi2, kpi3, kpi4, kpi5 = st.columns(5)
 
-kpi1.metric("TOTAL PATIENTS", f"{total_patients:,}")
-kpi2.metric(
-    "TOTAL REVENUE",
-    format_indian_currency(total_revenue),
-)
-kpi3.metric(
-    "AVERAGE WAITING",
-    f"{average_waiting:.1f} min",
-)
-kpi4.metric(
-    "SATISFACTION",
-    f"{average_satisfaction:.1f}/5",
-)
-kpi5.metric(
-    "PENDING REVENUE",
-    format_indian_currency(pending_revenue),
+# =========================
+# KPI SECTION
+# =========================
+
+
+# =========================
+# KPI SECTION
+# =========================
+
+st.header(
+    "KPIs"
 )
 
-st.header("WHAT THIS SYSTEM SOLVES")
 
-department_counts = (
-    filtered_df["department"]
-    .dropna()
-    .value_counts()
+total_patients = (
+    filtered_df["patient_id"]
+    .nunique()
 )
 
-waiting_summary = (
-    filtered_df
-    .dropna(subset=["department"])
-    .groupby("department")["waiting_time_minutes"]
-    .mean()
-    .sort_values(ascending=False)
-)
 
-revenue_summary = (
-    filtered_df
-    .dropna(subset=["department"])
-    .groupby("department")["treatment_cost"]
+readmitted_patients = (
+    filtered_df["readmitted"]
     .sum()
-    .sort_values(ascending=False)
 )
 
-if (
-    department_counts.empty
-    or waiting_summary.empty
-    or revenue_summary.empty
-):
-    st.info("Not enough department data to create operational insights.")
-else:
-    problem1, problem2, problem3 = st.columns(3)
 
-    problem_cards = [
-        (
-            problem1,
-            "Waiting-Time Control",
-            f"{waiting_summary.iloc[0]:.1f} min",
-            f"{waiting_summary.index[0]} currently has the highest average waiting time.",
-        ),
-        (
-            problem2,
-            "Department Workload",
-            f"{department_counts.iloc[0]:,} patients",
-            f"{department_counts.index[0]} currently handles the highest patient volume.",
-        ),
-        (
-            problem3,
-            "Financial Visibility",
-            format_indian_currency(revenue_summary.iloc[0]),
-            f"{revenue_summary.index[0]} currently contributes the highest treatment revenue.",
-        ),
-    ]
-
-    for container, title, value, description in problem_cards:
-        with container:
-            st.markdown(
-                f"""
-                <div class="problem-card">
-                    <div class="problem-title">{title}</div>
-                    <div class="problem-value">{value}</div>
-                    <div class="problem-description">{description}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-st.header("RECENT PATIENT RECORDS")
-
-recent_columns = [
-    "patient_id",
-    "patient_name",
-    "department",
-    "doctor_name",
-    "admission_date",
-    "treatment_cost",
-    "payment_status",
-    "outcome",
-]
-
-available_columns = [
-    column
-    for column in recent_columns
-    if column in filtered_df.columns
-]
-
-recent_records = (
-    filtered_df[available_columns]
-    .sort_values("admission_date", ascending=False)
-    .head(10)
+average_stay = (
+    filtered_df["length_of_stay_days"]
+    .mean()
 )
 
-st.dataframe(
-    recent_records,
-    use_container_width=True,
-    hide_index=True,
+
+previous_admissions = (
+    filtered_df["previous_admissions"]
+    .mean()
 )
+
+
+emergency_cases = (
+    filtered_df["admission_type"]
+    .eq("Emergency")
+    .sum()
+)
+
+
+active_doctors = (
+    filtered_df["doctor_name"]
+    .nunique()
+)
+
+
+departments = (
+    filtered_df["department"]
+    .nunique()
+)
+
+
+k1,k2,k3,k4 = st.columns(4)
+
+
+k1.metric(
+    "TOTAL PATIENTS",
+    f"{total_patients:,}"
+)
+
+
+k2.metric(
+    "READMITTED PATIENTS",
+    f"{readmitted_patients:,}"
+)
+
+
+k3.metric(
+    "AVERAGE STAY",
+    f"{average_stay:.1f} days"
+)
+
+
+k4.metric(
+    "ACTIVE DOCTORS",
+    f"{active_doctors:,}"
+)
+
+
+
+k5,k6,k7,k8 = st.columns(4)
+
+
+k5.metric(
+    "DEPARTMENTS",
+    departments
+)
+
+
+k6.metric(
+    "EMERGENCY CASES",
+    emergency_cases
+)
+
+
+k7.metric(
+    "AVG PREVIOUS ADMISSIONS",
+    f"{previous_admissions:.1f}"
+)
+
+
+k8.metric(
+    "TOTAL RECORDS",
+    len(filtered_df)
+)
+
+
+
+# =========================
+# OPERATIONAL INTELLIGENCE
+# =========================
+
+st.header(
+    "Operational Intelligence"
+)
+
+
+# Readmission analysis
+readmission_rate = (
+    filtered_df["readmitted"]
+    .mean()
+    * 100
+)
+
+
+avg_stay = (
+    filtered_df["length_of_stay_days"]
+    .mean()
+)
+
+
+high_readmission = (
+    filtered_df["readmitted"]
+    .sum()
+)
+
+
+o1, o2, o3, o4 = st.columns(4)
+
+
+o1.metric(
+    "Readmission Rate",
+    f"{readmission_rate:.1f}%"
+)
+
+
+o2.metric(
+    "High Risk Follow-ups",
+    f"{high_readmission:,}"
+)
+
+
+o3.metric(
+    "Average Hospital Stay",
+    f"{avg_stay:.1f} days"
+)
+
+
+o4.metric(
+    "Emergency Admissions",
+    f"{emergency_cases:,}"
+)
+
+
+# Department admission trend
+
+department_load = (
+    filtered_df
+    .groupby("department")
+    .size()
+    .reset_index(
+        name="patients"
+    )
+)
+
+
+fig = px.bar(
+    department_load,
+    x="department",
+    y="patients",
+    title="Department Patient Load",
+    color="patients",
+    color_continuous_scale="Teal"
+)
+
+
+st.plotly_chart(
+    fig,
+    use_container_width=True
+)
+
+
+
+
+# =========================
+# APPOINTMENT ANALYSIS
+# =========================
+
+
+st.header(
+"Appointment Analytics"
+)
+
+
+attendance = (
+
+appointment_df.attended.mean()*100
+
+)
+
+
+noshow = (
+
+appointment_df.no_show.mean()*100
+
+)
+
+
+
+x1,x2 = st.columns(2)
+
+
+
+x1.metric(
+"Attendance",
+f"{attendance:.1f}%"
+)
+
+
+x2.metric(
+"No Show",
+f"{noshow:.1f}%"
+)
+
+
+
+fig = px.histogram(
+
+appointment_df,
+
+x="appointment_date",
+
+title="Appointment Trend"
+
+)
+
+
+st.plotly_chart(
+fig,
+use_container_width=True
+)
+
+
+
+

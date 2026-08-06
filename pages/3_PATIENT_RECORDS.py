@@ -6,6 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+
 import pandas as pd
 import streamlit as st
 
@@ -18,94 +19,295 @@ st.set_page_config(
     layout="wide",
 )
 
+
 apply_styles()
 
+
+# ---------------------------------------------------
+# HEADER
+# ---------------------------------------------------
+
 st.title("PATIENT RECORDS")
+
 st.caption(
-    "Search, filter, inspect, and download records stored in MySQL."
+    "Search, filter, inspect, and download hospital records stored in MySQL."
 )
 
+
+
+# ---------------------------------------------------
+# LOAD DATA
+# ---------------------------------------------------
+
 try:
+
     df = pd.read_sql(
         "SELECT * FROM hospital_records;",
         get_engine(),
     )
+
 except Exception as error:
-    st.error(f"Unable to load patient records: {error}")
+
+    st.error(
+        f"Unable to load patient records: {error}"
+    )
+
     st.stop()
 
+
+
 if df.empty:
-    st.warning("No patient records are available.")
+
+    st.warning(
+        "No patient records are available."
+    )
+
     st.stop()
+
+
+
+# ---------------------------------------------------
+# DATA CLEANING
+# ---------------------------------------------------
 
 df["admission_date"] = pd.to_datetime(
     df["admission_date"],
-    errors="coerce",
+    errors="coerce"
 )
+
+
+df["discharge_date"] = pd.to_datetime(
+    df["discharge_date"],
+    errors="coerce"
+)
+
+
+
+# calculate stay if needed
+
+if "length_of_stay_days" in df.columns:
+
+    df["length_of_stay"] = df["length_of_stay_days"]
+
+else:
+
+    df["length_of_stay"] = (
+        df["discharge_date"]
+        -
+        df["admission_date"]
+    ).dt.days
+
+
+
+# ---------------------------------------------------
+# SEARCH
+# ---------------------------------------------------
 
 search_text = st.text_input(
-    "SEARCH PATIENT ID OR PATIENT NAME"
+    "SEARCH PATIENT ID OR DOCTOR NAME"
 )
 
-a, b, c = st.columns(3)
 
-department_filter = a.multiselect(
+
+# ---------------------------------------------------
+# FILTERS
+# ---------------------------------------------------
+
+col1, col2, col3 = st.columns(3)
+
+
+
+department_filter = col1.multiselect(
+
     "DEPARTMENT",
-    sorted(df["department"].dropna().unique()),
+
+    sorted(
+        df["department"]
+        .dropna()
+        .unique()
+    )
+
 )
 
-payment_filter = b.multiselect(
-    "PAYMENT STATUS",
-    sorted(df["payment_status"].dropna().unique()),
+
+
+doctor_filter = col2.multiselect(
+
+    "DOCTOR",
+
+    sorted(
+        df["doctor_name"]
+        .dropna()
+        .unique()
+    )
+
 )
 
-outcome_filter = c.multiselect(
-    "OUTCOME",
-    sorted(df["outcome"].dropna().unique()),
+
+
+readmission_filter = col3.multiselect(
+
+    "READMISSION STATUS",
+
+    sorted(
+        df["readmitted"]
+        .dropna()
+        .unique()
+    )
+
 )
+
+
 
 filtered_df = df.copy()
 
+
+
+# ---------------------------------------------------
+# APPLY SEARCH
+# ---------------------------------------------------
+
 if search_text:
-    text_value = search_text.strip().lower()
+
+    text_value = search_text.lower().strip()
+
 
     filtered_df = filtered_df[
-        filtered_df["patient_name"]
-        .astype(str)
-        .str.lower()
-        .str.contains(text_value, na=False)
-        |
+
         filtered_df["patient_id"]
         .astype(str)
-        .str.contains(text_value, na=False)
+        .str.lower()
+        .str.contains(
+            text_value,
+            na=False
+        )
+
+        |
+
+        filtered_df["doctor_name"]
+        .astype(str)
+        .str.lower()
+        .str.contains(
+            text_value,
+            na=False
+        )
+
     ]
+
+
+
+# ---------------------------------------------------
+# APPLY FILTERS
+# ---------------------------------------------------
 
 if department_filter:
+
     filtered_df = filtered_df[
-        filtered_df["department"].isin(department_filter)
+
+        filtered_df["department"]
+        .isin(department_filter)
+
     ]
 
-if payment_filter:
+
+
+if doctor_filter:
+
     filtered_df = filtered_df[
-        filtered_df["payment_status"].isin(payment_filter)
+
+        filtered_df["doctor_name"]
+        .isin(doctor_filter)
+
     ]
 
-if outcome_filter:
+
+
+if readmission_filter:
+
     filtered_df = filtered_df[
-        filtered_df["outcome"].isin(outcome_filter)
+
+        filtered_df["readmitted"]
+        .isin(readmission_filter)
+
     ]
 
-st.metric("MATCHING RECORDS", f"{len(filtered_df):,}")
 
-st.dataframe(
-    filtered_df,
-    use_container_width=True,
-    hide_index=True,
+
+# ---------------------------------------------------
+# KPI
+# ---------------------------------------------------
+
+k1,k2,k3,k4 = st.columns(4)
+
+
+
+k1.metric(
+    "TOTAL RECORDS",
+    f"{len(filtered_df):,}"
 )
 
+
+k2.metric(
+    "UNIQUE PATIENTS",
+    f"{filtered_df['patient_id'].nunique():,}"
+)
+
+
+k3.metric(
+    "AVG STAY",
+    f"{filtered_df['length_of_stay'].mean():.1f} days"
+)
+
+
+k4.metric(
+    "READMISSIONS",
+    f"{filtered_df['readmitted'].sum():,}"
+)
+
+
+
+# ---------------------------------------------------
+# TABLE
+# ---------------------------------------------------
+
+st.markdown(
+"## PATIENT DATA"
+)
+
+
+
+st.dataframe(
+
+    filtered_df,
+
+    use_container_width=True,
+
+    hide_index=True
+
+)
+
+
+
+# ---------------------------------------------------
+# DOWNLOAD
+# ---------------------------------------------------
+
+csv = filtered_df.to_csv(
+    index=False
+)
+
+
+
 st.download_button(
+
     "DOWNLOAD FILTERED RECORDS",
-    data=filtered_df.to_csv(index=False).encode("utf-8"),
+
+    data=csv.encode("utf-8"),
+
     file_name="filtered_hospital_records.csv",
+
     mime="text/csv",
+
+    use_container_width=True
+
 )

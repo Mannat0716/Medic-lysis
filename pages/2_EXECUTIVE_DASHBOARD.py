@@ -6,6 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -15,133 +16,132 @@ from utils.styles import apply_styles
 
 
 st.set_page_config(
-    page_title="Medic-Lysis | Executive Dashboard",
+    page_title="Executive Dashboard",
     layout="wide",
 )
 
+
 apply_styles()
-
-
-# ---------------------------------------------------------
-# HELPER FUNCTIONS
-# ---------------------------------------------------------
-
-def format_indian_currency(value: float) -> str:
-    """Display revenue in ₹, K, Lakh, or Crore."""
-
-    if pd.isna(value):
-        return "₹0"
-
-    if value >= 10_000_000:
-        return f"₹{value / 10_000_000:.2f} Cr"
-
-    if value >= 100_000:
-        return f"₹{value / 100_000:.2f} Lakh"
-
-    if value >= 1_000:
-        return f"₹{value / 1_000:.1f}K"
-
-    return f"₹{value:,.0f}"
 
 
 PLOTLY_CONFIG = {
     "displayModeBar": False,
     "displaylogo": False,
-    "scrollZoom": False,
     "responsive": True,
-    "staticPlot": False,
 }
 
 
-def style_chart(
-    figure,
-    hovermode="closest",
-    show_legend=True,
-):
 
-    figure.update_layout(
+def style_chart(fig):
+
+    fig.update_layout(
         template="plotly_white",
-        transition_duration=500,
-        hovermode=hovermode,
-        dragmode=False,
+        hovermode="closest",
         margin=dict(
             l=30,
             r=30,
-            t=80,
-            b=35,
+            t=70,
+            b=30
         ),
         title_x=0.03,
-        legend_title_text="",
-        showlegend=show_legend,
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="white",
     )
 
-    return figure
+    return fig
 
 
-# ---------------------------------------------------------
-# PAGE HEADING
-# ---------------------------------------------------------
 
-st.title("EXECUTIVE DASHBOARD")
+# =============================
+# HEADER
+# =============================
+
+st.title(
+    "EXECUTIVE DASHBOARD"
+)
 
 st.caption(
-    "Use the filters to interact with live hospital data stored in MySQL."
+    "Hospital intelligence dashboard powered by MySQL, Python and Streamlit"
 )
 
 
-# ---------------------------------------------------------
-# LOAD MYSQL DATA
-# ---------------------------------------------------------
+
+# =============================
+# LOAD DATABASE
+# =============================
 
 try:
+
     engine = get_engine()
 
     df = pd.read_sql(
         "SELECT * FROM hospital_records;",
-        engine,
+        engine
     )
 
+
 except Exception as error:
-    st.error(f"Unable to connect to MySQL: {error}")
+
+    st.error(
+        f"MySQL connection failed: {error}"
+    )
+
     st.stop()
+
 
 
 if df.empty:
+
     st.warning(
-        "No hospital records are available. "
-        "Use UPLOAD DATA or ADD NEW RECORD to insert data."
+        "No hospital records found."
     )
+
     st.stop()
 
 
-# ---------------------------------------------------------
-# DATA PREPARATION
-# ---------------------------------------------------------
+
+# =============================
+# DATA CLEANING
+# =============================
+
 
 df["admission_date"] = pd.to_datetime(
     df["admission_date"],
-    errors="coerce",
+    errors="coerce"
 )
+
 
 df["discharge_date"] = pd.to_datetime(
     df["discharge_date"],
-    errors="coerce",
+    errors="coerce"
 )
 
+
+
 df["length_of_stay"] = (
-    df["discharge_date"] - df["admission_date"]
+    df["discharge_date"]
+    -
+    df["admission_date"]
 ).dt.days
 
 
-# ---------------------------------------------------------
+
+df["length_of_stay"] = (
+    df["length_of_stay"]
+    .fillna(
+        df["length_of_stay_days"]
+    )
+)
+
+# =============================
 # SIDEBAR FILTERS
-# ---------------------------------------------------------
+# =============================
 
 with st.sidebar:
 
-    st.markdown("## DASHBOARD FILTERS")
+    st.markdown(
+        "## DASHBOARD FILTERS"
+    )
+
 
     department_filter = st.multiselect(
         "DEPARTMENT",
@@ -153,6 +153,7 @@ with st.sidebar:
         ),
     )
 
+
     doctor_filter = st.multiselect(
         "DOCTOR",
         options=sorted(
@@ -162,6 +163,7 @@ with st.sidebar:
             .tolist()
         ),
     )
+
 
     admission_type_filter = st.multiselect(
         "ADMISSION TYPE",
@@ -173,92 +175,84 @@ with st.sidebar:
         ),
     )
 
-    payment_status_filter = st.multiselect(
-        "PAYMENT STATUS",
+
+    readmission_filter = st.multiselect(
+        "READMISSION STATUS",
         options=sorted(
-            df["payment_status"]
+            df["readmitted"]
             .dropna()
             .unique()
             .tolist()
         ),
     )
 
-    outcome_filter = st.multiselect(
-        "PATIENT OUTCOME",
-        options=sorted(
-            df["outcome"]
-            .dropna()
-            .unique()
-            .tolist()
-        ),
+
+    valid_dates = (
+        df["admission_date"]
+        .dropna()
     )
 
-    valid_dates = df["admission_date"].dropna()
 
     if not valid_dates.empty:
-
-        minimum_date = valid_dates.min().date()
-        maximum_date = valid_dates.max().date()
 
         selected_dates = st.date_input(
             "ADMISSION DATE RANGE",
             value=(
-                minimum_date,
-                maximum_date,
+                valid_dates.min().date(),
+                valid_dates.max().date()
             ),
-            min_value=minimum_date,
-            max_value=maximum_date,
+            min_value=valid_dates.min().date(),
+            max_value=valid_dates.max().date()
         )
 
     else:
+
         selected_dates = None
 
 
-# ---------------------------------------------------------
+
+# =============================
 # APPLY FILTERS
-# ---------------------------------------------------------
+# =============================
 
 filtered_df = df.copy()
 
 
+
 if department_filter:
+
     filtered_df = filtered_df[
-        filtered_df["department"].isin(
-            department_filter
-        )
+        filtered_df["department"]
+        .isin(department_filter)
     ]
+
 
 
 if doctor_filter:
+
     filtered_df = filtered_df[
-        filtered_df["doctor_name"].isin(
-            doctor_filter
-        )
+        filtered_df["doctor_name"]
+        .isin(doctor_filter)
     ]
+
 
 
 if admission_type_filter:
+
     filtered_df = filtered_df[
-        filtered_df["admission_type"].isin(
-            admission_type_filter
-        )
+        filtered_df["admission_type"]
+        .isin(admission_type_filter)
     ]
 
 
-if payment_status_filter:
+
+if readmission_filter:
+
     filtered_df = filtered_df[
-        filtered_df["payment_status"].isin(
-            payment_status_filter
-        )
+        filtered_df["readmitted"]
+        .isin(readmission_filter)
     ]
 
-
-if outcome_filter:
-    filtered_df = filtered_df[
-        filtered_df["outcome"].isin(
-            outcome_filter
-        )
-    ]
 
 
 if (
@@ -267,246 +261,132 @@ if (
     and len(selected_dates) == 2
 ):
 
-    start_date = pd.Timestamp(selected_dates[0])
-    end_date = pd.Timestamp(selected_dates[1])
+    start_date = pd.Timestamp(
+        selected_dates[0]
+    )
+
+    end_date = pd.Timestamp(
+        selected_dates[1]
+    )
+
 
     filtered_df = filtered_df[
-        filtered_df["admission_date"].between(
+        filtered_df["admission_date"]
+        .between(
             start_date,
-            end_date,
+            end_date
         )
     ]
 
 
+
 if filtered_df.empty:
+
     st.warning(
-        "No hospital records match the selected filters."
+        "No records match selected filters."
     )
+
     st.stop()
 
 
-# ---------------------------------------------------------
+
+# =============================
 # KPI CALCULATIONS
-# ---------------------------------------------------------
-
-total_patients = filtered_df[
-    "patient_id"
-].nunique()
+# =============================
 
 
-total_revenue = filtered_df[
-    "treatment_cost"
-].sum()
 
 
-average_waiting = filtered_df[
-    "waiting_time_minutes"
-].mean()
 
 
-average_satisfaction = filtered_df[
-    "satisfaction_score"
-].mean()
 
-
-average_cost = filtered_df[
-    "treatment_cost"
-].mean()
-
-
-readmitted_patients = (
-    filtered_df["outcome"]
-    .eq("Readmitted")
-    .sum()
+average_length_of_stay = (
+    filtered_df["length_of_stay"]
+    .mean()
 )
 
 
-pending_revenue = filtered_df.loc[
-    filtered_df["payment_status"].eq("Pending"),
-    "treatment_cost",
-].sum()
 
 
-average_length_of_stay = filtered_df[
-    "length_of_stay"
-].mean()
-
-
-emergency_admissions = (
+emergency_cases = (
     filtered_df["admission_type"]
     .eq("Emergency")
     .sum()
 )
 
 
-recovered_patients = (
-    filtered_df["outcome"]
-    .eq("Recovered")
-    .sum()
+active_doctors = (
+    filtered_df["doctor_name"]
+    .nunique()
 )
 
 
-active_doctors = filtered_df[
-    "doctor_name"
-].nunique()
+total_departments = (
+    filtered_df["department"]
+    .nunique()
+)
 
 
-total_departments = filtered_df[
-    "department"
-].nunique()
+total_records = len(filtered_df)
 
 
-# ---------------------------------------------------------
+
+# =============================
 # KPI DISPLAY
-# ---------------------------------------------------------
-
-st.markdown("## KEY PERFORMANCE INDICATORS")
+# =============================
 
 
-row1 = st.columns(4)
-
-row1[0].metric(
-    "TOTAL PATIENTS",
-    f"{total_patients:,}",
-    help="Unique patients in the selected data.",
-)
-
-row1[1].metric(
-    "TOTAL REVENUE",
-    format_indian_currency(total_revenue),
-    help="Total treatment value for the selected data.",
-)
-
-row1[2].metric(
-    "AVERAGE WAITING TIME",
-    f"{average_waiting:.1f} min",
-    help="Average waiting time before treatment.",
-)
-
-row1[3].metric(
-    "AVERAGE SATISFACTION",
-    f"{average_satisfaction:.1f}/5",
-    help="Average patient satisfaction score.",
+st.markdown(
+    "## KEY PERFORMANCE INDICATORS"
 )
 
 
-row2 = st.columns(4)
+k1,k2,k3,k4,k5 = st.columns(5)
 
-row2[0].metric(
-    "AVERAGE COST PER PATIENT",
-    f"₹{average_cost:,.0f}",
-    help="Average treatment cost per patient.",
-)
 
-row2[1].metric(
-    "READMITTED PATIENTS",
-    f"{readmitted_patients:,}",
-)
 
-row2[2].metric(
-    "PENDING REVENUE",
-    format_indian_currency(pending_revenue),
-)
-
-row2[3].metric(
-    "AVERAGE LENGTH OF STAY",
-    f"{average_length_of_stay:.1f} days",
+k1.metric(
+    "AVG LENGTH OF STAY",
+    f"{average_length_of_stay:.1f} days"
 )
 
 
-row3 = st.columns(4)
-
-row3[0].metric(
-    "EMERGENCY ADMISSIONS",
-    f"{emergency_admissions:,}",
-)
-
-row3[1].metric(
-    "RECOVERED PATIENTS",
-    f"{recovered_patients:,}",
-)
-
-row3[2].metric(
+k2.metric(
     "ACTIVE DOCTORS",
-    f"{active_doctors:,}",
+    f"{active_doctors:,}"
 )
 
-row3[3].metric(
+
+
+
+
+
+k3.metric(
     "DEPARTMENTS",
-    f"{total_departments:,}",
+    total_departments
 )
 
 
-# ---------------------------------------------------------
-# OPERATIONAL INSIGHTS
-# ---------------------------------------------------------
-
-st.markdown("## OPERATIONAL INSIGHTS")
-
-
-insight1, insight2, insight3 = st.columns(3)
+k4.metric(
+    "EMERGENCY CASES",
+    emergency_cases
+)
 
 
-with insight1:
-
-    if average_waiting > 60:
-
-        st.error(
-            "HIGH WAITING TIME: "
-            "Average waiting time is above 60 minutes."
-        )
-
-    elif average_waiting > 45:
-
-        st.warning(
-            "MODERATE DELAY: "
-            "Average waiting time is above the 45-minute target."
-        )
-
-    else:
-
-        st.success(
-            "WAITING TIME: "
-            "Average waiting time is within the target."
-        )
 
 
-with insight2:
 
-    if pending_revenue > 0:
-
-        st.warning(
-            "PENDING PAYMENTS: "
-            f"{format_indian_currency(pending_revenue)} "
-            "is still pending."
-        )
-
-    else:
-
-        st.success(
-            "PAYMENTS: No pending revenue."
-        )
+k5.metric(
+    "TOTAL RECORDS",
+    total_records
+)
 
 
-with insight3:
 
-    if readmitted_patients > 0:
+# =============================
+# CHART DATA
+# =============================
 
-        st.info(
-            "READMISSIONS: "
-            f"{readmitted_patients:,} patients were readmitted."
-        )
-
-    else:
-
-        st.success(
-            "READMISSIONS: No readmitted patients."
-        )
-
-
-# ---------------------------------------------------------
-# PREPARE GRAPH DATA
-# ---------------------------------------------------------
 
 filtered_df["admission_month"] = (
     filtered_df["admission_date"]
@@ -515,488 +395,205 @@ filtered_df["admission_month"] = (
 )
 
 
-monthly_data = (
+
+monthly_admissions = (
     filtered_df
     .groupby("admission_month")
     .size()
-    .reset_index(name="admissions")
+    .reset_index(
+        name="patients"
+    )
 )
 
 
-department_data = (
+
+department_patients = (
     filtered_df
     .groupby("department")
     .size()
-    .reset_index(name="patients")
-)
-
-
-waiting_data = (
-    filtered_df
-    .groupby(
-        "department",
-        as_index=False,
-    )["waiting_time_minutes"]
-    .mean()
+    .reset_index(
+        name="patients"
+    )
     .sort_values(
-        "waiting_time_minutes",
-        ascending=False,
+        "patients",
+        ascending=True
     )
 )
 
 
-waiting_data["performance"] = waiting_data[
-    "waiting_time_minutes"
-].apply(
-    lambda value: (
-        "High delay"
-        if value > 60
-        else "Moderate delay"
-        if value > 45
-        else "Within target"
-    )
-)
 
-
-revenue_data = (
+doctor_load = (
     filtered_df
-    .groupby(
-        "department",
-        as_index=False,
-    )["treatment_cost"]
-    .sum()
-    .sort_values(
-        "treatment_cost",
-        ascending=False,
+    .groupby("doctor_name")
+    .size()
+    .reset_index(
+        name="patients"
     )
+    .sort_values(
+        "patients",
+        ascending=False
+    )
+    .head(10)
 )
 
 
-outcome_data = (
-    filtered_df["outcome"]
+
+readmission_data = (
+    filtered_df["readmitted"]
     .value_counts()
     .reset_index()
 )
 
-outcome_data.columns = [
-    "outcome",
-    "patients",
+
+
+readmission_data.columns = [
+    "status",
+    "patients"
 ]
 
 
-payment_data = (
-    filtered_df["payment_status"]
-    .value_counts()
-    .reset_index()
-)
 
-payment_data.columns = [
-    "payment_status",
-    "records",
-]
-
-
-satisfaction_data = (
+stay_department = (
     filtered_df
-    .groupby(
-        "department",
-        as_index=False,
-    )["satisfaction_score"]
+    .groupby("department")
+    ["length_of_stay"]
     .mean()
+    .reset_index()
     .sort_values(
-        "satisfaction_score",
-        ascending=False,
+        "length_of_stay",
+        ascending=False
     )
 )
 
 
-# ---------------------------------------------------------
+
+# =============================
 # VISUAL ANALYSIS
-# ---------------------------------------------------------
-
-st.markdown("## INTERACTIVE VISUAL ANALYSIS")
+# =============================
 
 
-# ROW 1
+
+
 
 chart1, chart2 = st.columns(2)
 
 
+
 with chart1:
 
-    monthly_chart = px.area(
-        monthly_data,
+    fig = px.area(
+        monthly_admissions,
         x="admission_month",
-        y="admissions",
+        y="patients",
         markers=True,
-        title="Monthly Patient Admission Trend",
-        labels={
-            "admission_month": "Month",
-            "admissions": "Admissions",
-        },
+        title="Monthly Patient Admission Trend"
     )
 
-    monthly_chart.update_traces(
-        line=dict(
-            width=4,
-            color="#148C91",
-        ),
-        fillcolor="rgba(20, 140, 145, 0.20)",
-        marker=dict(
-            size=9,
-            color="#0E6170",
-        ),
-        hovertemplate=(
-            "<b>Month: %{x}</b><br>"
-            "Admissions: %{y:,}"
-            "<extra></extra>"
-        ),
-    )
-
-    style_chart(
-        monthly_chart,
-        hovermode="x unified",
-        show_legend=False,
-    )
+    fig = style_chart(fig)
 
     st.plotly_chart(
-        monthly_chart,
+        fig,
         use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="monthly_admissions_chart",
+        config=PLOTLY_CONFIG
     )
+
 
 
 with chart2:
 
-    department_chart = px.bar(
-        department_data.sort_values("patients"),
+    fig = px.bar(
+        department_patients,
         x="patients",
         y="department",
         orientation="h",
-        text="patients",
-        color="patients",
-        color_continuous_scale="Teal",
-        title="Patient Workload by Department",
-        labels={
-            "patients": "Number of Patients",
-            "department": "Department",
-        },
+        title="Department Patient Load",
+        text="patients"
     )
 
-    department_chart.update_traces(
-        textposition="outside",
-        hovertemplate=(
-            "<b>%{y}</b><br>"
-            "Patients: %{x:,}"
-            "<extra></extra>"
-        ),
-    )
 
-    style_chart(
-        department_chart,
-        show_legend=False,
-    )
+    fig = style_chart(fig)
 
-    department_chart.update_layout(
-        coloraxis_showscale=False,
-    )
 
     st.plotly_chart(
-        department_chart,
+        fig,
         use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="department_workload_chart",
+        config=PLOTLY_CONFIG
     )
 
 
-# ROW 2
 
 chart3, chart4 = st.columns(2)
 
 
+
 with chart3:
 
-    waiting_chart = px.bar(
-        waiting_data,
-        x="waiting_time_minutes",
-        y="department",
+    fig = px.bar(
+        doctor_load,
+        x="patients",
+        y="doctor_name",
         orientation="h",
-        text_auto=".1f",
-        color="performance",
-        title="Average Waiting Time by Department",
-        labels={
-            "waiting_time_minutes":
-                "Average Waiting Time (Minutes)",
-            "department":
-                "Department",
-            "performance":
-                "Performance",
-        },
-        category_orders={
-            "performance": [
-                "High delay",
-                "Moderate delay",
-                "Within target",
-            ],
-        },
+        title="Top 10 Doctors by Patient Handling",
+        text="patients"
     )
 
-    waiting_chart.add_vline(
-        x=45,
-        line_dash="dash",
-        line_width=2,
-        line_color="#D97706",
-        annotation_text="45-minute target",
-        annotation_position="top",
-    )
 
-    waiting_chart.update_traces(
-        hovertemplate=(
-            "<b>%{y}</b><br>"
-            "Average Waiting: %{x:.1f} min"
-            "<extra></extra>"
-        ),
-    )
+    fig = style_chart(fig)
 
-    style_chart(waiting_chart)
 
     st.plotly_chart(
-        waiting_chart,
+        fig,
         use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="waiting_time_chart",
+        config=PLOTLY_CONFIG
     )
+
 
 
 with chart4:
 
-    revenue_chart = px.treemap(
-        revenue_data,
-        path=["department"],
-        values="treatment_cost",
-        color="treatment_cost",
-        color_continuous_scale="Tealgrn",
-        title="Revenue Contribution by Department",
-        custom_data=[
-            "treatment_cost",
-        ],
-    )
-
-    revenue_chart.update_traces(
-        texttemplate=(
-            "<b>%{label}</b><br>"
-            "₹%{customdata[0]:,.0f}"
-        ),
-        hovertemplate=(
-            "<b>%{label}</b><br>"
-            "Revenue: ₹%{customdata[0]:,.0f}"
-            "<extra></extra>"
-        ),
-    )
-
-    revenue_chart.update_layout(
-        transition_duration=500,
-        margin=dict(
-            l=10,
-            r=10,
-            t=80,
-            b=10,
-        ),
-        title_x=0.03,
-        paper_bgcolor="rgba(0,0,0,0)",
-    )
-
-    st.plotly_chart(
-        revenue_chart,
-        use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="revenue_treemap_chart",
-    )
-
-
-# ROW 3
-
-chart5, chart6 = st.columns(2)
-
-
-with chart5:
-
-    outcome_chart = px.pie(
-        outcome_data,
-        names="outcome",
+    fig = px.pie(
+        readmission_data,
+        names="status",
         values="patients",
-        hole=0.58,
-        title="Patient Outcome Distribution",
+        hole=0.5,
+        title="Readmission Distribution"
     )
 
-    outcome_chart.update_traces(
-        textposition="inside",
-        textinfo="percent+label",
-        hovertemplate=(
-            "<b>%{label}</b><br>"
-            "Patients: %{value:,}<br>"
-            "Share: %{percent}"
-            "<extra></extra>"
-        ),
-        pull=[
-            0.04
-            if index == 0
-            else 0
-            for index in range(len(outcome_data))
-        ],
-    )
 
-    style_chart(outcome_chart)
+    fig = style_chart(fig)
+
 
     st.plotly_chart(
-        outcome_chart,
+        fig,
         use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="outcome_donut_chart",
+        config=PLOTLY_CONFIG
     )
 
 
-with chart6:
-
-    payment_chart = px.pie(
-        payment_data,
-        names="payment_status",
-        values="records",
-        hole=0.58,
-        title="Payment Status Distribution",
-    )
-
-    payment_chart.update_traces(
-        textposition="inside",
-        textinfo="percent+label",
-        hovertemplate=(
-            "<b>%{label}</b><br>"
-            "Records: %{value:,}<br>"
-            "Share: %{percent}"
-            "<extra></extra>"
-        ),
-    )
-
-    style_chart(payment_chart)
-
-    st.plotly_chart(
-        payment_chart,
-        use_container_width=True,
-        config=PLOTLY_CONFIG,
-        key="payment_donut_chart",
-    )
 
 
-# ROW 4
+# =========================
+# LENGTH OF STAY
+# =========================
 
-st.markdown("### PATIENT SATISFACTION BY DEPARTMENT")
+st.subheader(
+    "Average Patient Stay by Department"
+)
 
-
-satisfaction_chart = px.scatter(
-    satisfaction_data,
+fig3 = px.line(
+    stay_department.sort_values(
+        "length_of_stay"
+    ),
     x="department",
-    y="satisfaction_score",
-    size="satisfaction_score",
-    color="satisfaction_score",
-    color_continuous_scale="Teal",
-    title="Average Satisfaction Score Across Departments",
-    labels={
-        "department": "Department",
-        "satisfaction_score": "Average Satisfaction Score",
-    },
+    y="length_of_stay",
+    markers=True,
+    title="Average Length of Stay"
 )
 
-
-satisfaction_chart.update_traces(
-    marker=dict(
-        line=dict(
-            width=1,
-            color="white",
-        )
-    ),
-    hovertemplate=(
-        "<b>%{x}</b><br>"
-        "Average Satisfaction: %{y:.2f}/5"
-        "<extra></extra>"
-    ),
-)
-
-
-satisfaction_chart.add_hline(
-    y=4,
-    line_dash="dash",
-    line_color="#148C91",
-    annotation_text="Target score: 4",
-)
-
-
-style_chart(
-    satisfaction_chart,
-    show_legend=False,
-)
-
-
-satisfaction_chart.update_layout(
-    coloraxis_showscale=False,
-)
-
+fig3 = style_chart(fig3)
 
 st.plotly_chart(
-    satisfaction_chart,
+    fig3,
     use_container_width=True,
-    config=PLOTLY_CONFIG,
-    key="satisfaction_scatter_chart",
-)
-
-
-# ---------------------------------------------------------
-# FILTERED RECORDS
-# ---------------------------------------------------------
-
-st.markdown("## FILTERED PATIENT RECORDS")
-
-
-display_columns = [
-    "patient_id",
-    "patient_name",
-    "department",
-    "doctor_name",
-    "admission_date",
-    "admission_type",
-    "waiting_time_minutes",
-    "treatment_cost",
-    "payment_status",
-    "outcome",
-    "satisfaction_score",
-]
-
-
-display_df = (
-    filtered_df[display_columns]
-    .sort_values(
-        "admission_date",
-        ascending=False,
-    )
-)
-
-
-st.dataframe(
-    display_df,
-    use_container_width=True,
-    hide_index=True,
-)
-
-
-csv_data = display_df.to_csv(
-    index=False,
-).encode("utf-8")
-
-
-st.download_button(
-    label="DOWNLOAD FILTERED DASHBOARD DATA",
-    data=csv_data,
-    file_name="medic_lysis_dashboard_data.csv",
-    mime="text/csv",
-    use_container_width=True,
+    config=PLOTLY_CONFIG
 )

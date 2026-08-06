@@ -40,12 +40,10 @@ with st.form(
 
     c1, c2, c3, c4 = st.columns(4)
 
-    patient_id = c1.number_input(
-        "PATIENT ID",
-        min_value=1,
-        step=1,
-    )
-
+    patient_id = c1.text_input(
+    "PATIENT ID",
+    placeholder="P-10001"
+)
     patient_name = c2.text_input("PATIENT NAME")
 
     age = c3.number_input(
@@ -189,7 +187,7 @@ if submit:
         with engine.begin() as connection:
             duplicate_count = connection.execute(
                 duplicate_query,
-                {"patient_id": int(patient_id)},
+                {"patient_id": patient_id.strip().upper()},
             ).scalar_one()
 
         if duplicate_count > 0:
@@ -243,7 +241,7 @@ if submit:
         )
 
         record = {
-            "patient_id": int(patient_id),
+            "patient_id": patient_id.strip().upper(),
             "patient_name": patient_name.strip().title(),
             "age": int(age),
             "gender": gender,
@@ -265,10 +263,25 @@ if submit:
         }
 
         with engine.begin() as connection:
-            connection.execute(
+            result = connection.execute(
                 insert_query,
-                record,
+                record
             )
+
+        st.write("Rows inserted:", result.rowcount)
+
+        check = pd.read_sql(
+            text("""
+                SELECT *
+                FROM hospital_records
+                WHERE patient_id = :patient_id
+            """),
+            engine,
+            params={"patient_id": patient_id.strip().upper()}
+        )
+
+        st.write("Inserted Record")
+        st.dataframe(check)
 
         st.success(
             f"Patient {patient_name.strip().title()} "
@@ -276,6 +289,7 @@ if submit:
         )
 
         st.cache_data.clear()
+        st.rerun()
 
     except Exception as error:
         st.error(
