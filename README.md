@@ -1,149 +1,170 @@
-# Medic-Lysis
+Medic-Lysis
+Hospital Analytics and Intelligence Platform
 
-> Hospital Analytics Dashboard built using **Python, Streamlit, MySQL, Plotly, Pandas, and SQLAlchemy**.
+Medic-Lysis is an end-to-end Hospital Analytics Dashboard built using Python, Streamlit, MySQL, Plotly, Pandas and SQLAlchemy.
 
----
+The platform helps healthcare organizations manage patient records, analyze hospital operations, monitor key performance indicators, track medicine inventory, optimize bed utilization, and generate predictive insights through interactive dashboards.
 
-## Overview
+This project demonstrates practical implementation of database management, data analytics, visualization, and machine learning integration in healthcare.
 
-Medic-Lysis is a modern Hospital Analytics Dashboard that enables healthcare organizations to manage patient records, upload hospital datasets, monitor key performance indicators, analyze department-wise performance, and generate interactive reports through an intuitive web interface.
+Overview
 
-The project demonstrates practical implementation of database management, data analytics, visualization, and web application development.
+Medic-Lysis provides a centralized healthcare analytics system where hospital data can be uploaded, stored, analyzed, and visualized.
 
----
+The application integrates:
 
-## Features
+Patient management
+Hospital performance analytics
+Bed capacity monitoring
+Medicine inventory intelligence
+Readmission prediction
+Machine learning-based forecasting
 
-- Executive Dashboard
-- Patient Records Management
-- Add New Patient Records
-- Upload Hospital Data
-- Department-wise Analysis
-- Interactive Charts
-- MySQL Database Integration
-- Search & Filter Records
-- Summary Reports
-- Modern Streamlit UI
+The system uses MySQL as the backend database and Streamlit as the interactive web application interface.
 
----
-
-## Tech Stack
-
-- Python
-- Streamlit
-- MySQL
-- SQLAlchemy
-- Pandas
-- Plotly
-- NumPy
-
----
-
-## Project Structure
-
-```text
+Features
+Executive Dashboard
+Hospital performance KPIs
+Admission and discharge analysis
+Department-wise insights
+Interactive charts and visualizations
+Operational performance monitoring
+Patient Records Management
+View patient records
+Add new patient records directly into MySQL
+Store admission, diagnosis, treatment, and outcome details
+Search and filter patient information
+Hospital Data Upload
+Upload hospital datasets
+Automated data insertion into MySQL tables
+Database validation and record management
+Bed Management and Prediction
+Monitor hospital bed availability
+Analyze bed utilization
+Predict future bed requirements using machine learning
+Support hospital capacity planning
+Medicine Intelligence
+Track medicine inventory
+Monitor stock availability
+Analyze medicine usage patterns
+Identify inventory insights
+Readmission Prediction
+Machine learning model to predict patient readmission risk
+Feature-based patient analysis
+Predictive healthcare insights
+Technology Stack
+Programming Language
+Python
+Framework
+Streamlit
+Database
+MySQL
+Data Processing
+Pandas
+NumPy
+Visualization
+Plotly
+Database Connectivity
+SQLAlchemy
+PyMySQL
+Machine Learning
+Scikit-learn
+Joblib
+Project Structure
 Medic-Lysis/
 │
 ├── APP.py
 ├── requirements.txt
 ├── README.md
 ├── .gitignore
+│
 ├── pages/
+│   ├── Executive Dashboard
+│   ├── Patient Records
+│   ├── Bed Prediction
+│   ├── Readmission Prediction
+│   ├── Medicine Intelligence
+│   └── Add New Record
+│
 ├── utils/
+│   ├── database.py
+│   └── styles.py
+│
 └── .streamlit/
-    └── config.toml
-```
-
----
-
-## Installation
-
-Clone the repository:
-
-```bash
+    └── secrets.toml
+Installation
+Clone the Repository
 git clone https://github.com/Mannat0716/Medic-Lysis.git
-```
-
-Go to the project folder:
-
-```bash
+Navigate to Project Folder
 cd Medic-Lysis
-```
-
-Create a virtual environment:
-
-```bash
+Create Virtual Environment
 python -m venv venv
-```
-
-Activate it:
-
-**Windows**
-
-```bash
+Activate Virtual Environment
+Windows
 venv\Scripts\activate
-```
-
-**macOS/Linux**
-
-```bash
+macOS/Linux
 source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
+Install Dependencies
 pip install -r requirements.txt
-```
+Database Configuration
 
-Create:
+Create the following file:
 
-```text
 .streamlit/secrets.toml
-```
 
-Example:
+Add your MySQL credentials:
 
-```toml
 [mysql]
-username="root"
+username="your_username"
 password="your_password"
-host="localhost"
+host="your_host"
 port=3306
-database="hospital_analytics"
-```
+database="your_database"
 
-Run the application:
+Database credentials should never be uploaded to GitHub.
 
-```bash
+Running the Application
+
+Run Streamlit:
+
 streamlit run APP.py
-```
 
----
+The application will open in your browser.
 
-## Highlights
+Database Tables
 
-- Real-time hospital KPIs
-- Persistent MySQL database
-- Interactive dashboards
-- Patient management
-- Department analytics
-- Dynamic visualizations
+Medic-Lysis uses MySQL tables including:
 
----
+hospital_records
+bed_management
+medicine_inventory
+appointments
+ml_predictions
+Highlights
+Real-time hospital KPIs
+Interactive healthcare dashboards
+MySQL database integration
+Patient record management
+Predictive analytics
+Machine learning implementation
+Hospital capacity forecasting
+Medicine inventory analysis
+Modern Streamlit interface
+Security
 
-## Security
+Sensitive information such as database credentials is stored using:
 
-Database credentials are stored in `.streamlit/secrets.toml`, which is excluded from version control using `.gitignore`.
+.streamlit/secrets.toml
 
----
+The file is excluded from GitHub using .gitignore to protect confidential information.
 
-## 👤 Author
+Author
+Mannat Koul
 
-**Mannat Koul**
+GitHub:
+https://github.com/Mannat0716/Medic-Lysis
 
-GitHub: https://github.com/Mannat0716/Medic-Lysis
+Project
 
----
-
-If you like this project, consider giving it a star.
+Medic-Lysis
+Hospital Analytics and Intelligence Platform
