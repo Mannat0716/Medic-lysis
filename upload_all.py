@@ -11,6 +11,8 @@ print("SCRIPT STARTED")
 
 USERNAME = "avnadmin"
 
+
+
 HOST = "mysql-63a9db1-mannatkoul24-3b5f.c.aivencloud.com"
 PORT = 21312
 DATABASE = "defaultdb"

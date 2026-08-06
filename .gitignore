@@ -2,7 +2,19 @@
 __pycache__/
 *.pyc
 
-# Virtual Environment
+venv/
+__pycache__/
+*.pyc
+
+.streamlit/secrets.toml
+
+.env
+
+.DS_Store
+
+.ipynb_checkpoints/
+
+*.csv# Virtual Environment
 venv/
 
 # macOS
