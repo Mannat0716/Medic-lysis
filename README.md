@@ -120,30 +120,57 @@ The system uses MySQL as the backend database and Streamlit as the interactive d
 # Project Structure
 
 
-Medic-Lysis/
-│
-├── APP.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-│
-├── pages/
-│ ├── Executive Dashboard
-│ ├── Patient Records
-│ ├── Bed Prediction
-│ ├── Readmission Prediction
-│ ├── Medicine Intelligence
-│ └── Add New Record
-│
-├── utils/
-│ ├── database.py
-│ └── styles.py
-│
-└── .streamlit/
-└── secrets.toml
+Medic-Lysis
 
+> AI-powered Hospital Analytics & Management System built with Python, Streamlit, MySQL, and Machine Learning.
 
 ---
+
+## Project Structure
+
+Medic-Lysis/
+│
+├── APP.py # Main Streamlit application
+├── requirements.txt # Project dependencies
+├── README.md # Project documentation
+├── .gitignore # Files excluded from GitHub
+│
+├── pages/ # Streamlit application pages
+│ ├── Executive Dashboard # Hospital KPI monitoring and analytics
+│ ├── Patient Records # View and manage patient records
+│ ├── Upload Data # Upload hospital datasets
+│ ├── Bed Management # Monitor hospital bed availability
+│ ├── Bed Prediction # Predict future bed requirements
+│ ├── Readmission Prediction # Predict patient readmission risk
+│ ├── Medicine Intelligence # Analyze medicine inventory
+│ ├── Add New Record # Add new patient records
+│ └── Reports # Generate analytical reports
+│
+├── utils/ # Reusable project utilities
+│ ├── database.py # MySQL database connection
+│ ├── styles.py # Custom Streamlit styling
+│ └── model/ # Machine learning scripts
+│ ├── import_data.py # Import datasets into database
+│ ├── train_bed.py # Train bed prediction model
+│ └── train_readmission.py # Train readmission prediction model
+│
+├── datasets/ # Hospital datasets
+│ ├── hospital_records.csv
+│ ├── bed_management.csv
+│ ├── medicine_inventory.csv
+│ ├── appointments.csv
+│ └── ml_predictions.csv
+│
+├── models/ # Trained machine learning models
+│ ├── bed_prediction_model.pkl
+│ └── readmission_model.pkl
+│
+├── upload_all.py # Upload datasets to MySQL
+├── test_connection.py # Test database connection
+│
+└── .streamlit/
+├── secrets.toml # Database credentials
+└── config.toml # Streamlit configuration
 
 # Installation
 
